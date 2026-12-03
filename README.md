@@ -24,6 +24,10 @@ Typical uses: self-updaters that should only replace themselves with an
 official build, installers and package managers that fetch release binaries,
 and air-gapped machines that receive artifacts by hand.
 
+[pkm](https://github.com/combinatrix-ai/pkm) and
+[dlgt](https://github.com/combinatrix-ai/dlgt) use it to verify the provenance
+of a new release before installing it.
+
 ## Try it: verify the real GitHub CLI release
 
 The repository ships the real provenance bundle that GitHub published for
