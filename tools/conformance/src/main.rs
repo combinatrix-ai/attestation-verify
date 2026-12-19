@@ -128,19 +128,10 @@ fn run_verify(mut args: impl Iterator<Item = String>) -> Result<(), Box<dyn StdE
         })
         .build()?;
 
-    let trust_store = match trusted_root_path {
-        Some(path) => TrustStore::from_json(&std::fs::read(path)?)?,
-        None => TrustStore::embedded_public_good()?,
-    };
-    let checkpoint_origin_policy = public_good_origin_policy(&trust_store)?;
+    let verifier = conformance_verifier(policy, trusted_root_path.as_deref())?;
     let bundle_bytes = std::fs::read(bundle_path)?;
     reject_unsupported_bundle_shape(&bundle_bytes)?;
     let bundle = Bundle::from_json(&bundle_bytes)?;
-    let verifier = Verifier::builder()
-        .trust_store(trust_store)
-        .github_policy(policy)
-        .checkpoint_origin_policy(checkpoint_origin_policy)
-        .build()?;
 
     if let Some(digest) = artifact_or_digest.strip_prefix("sha256:") {
         if digest.len() == 64 && digest.bytes().all(|byte| byte.is_ascii_hexdigit()) {
@@ -157,6 +148,23 @@ fn run_verify(mut args: impl Iterator<Item = String>) -> Result<(), Box<dyn StdE
 
     println!("verified");
     Ok(())
+}
+
+fn conformance_verifier(
+    policy: GithubPolicy,
+    trusted_root_path: Option<&str>,
+) -> Result<Verifier, Box<dyn StdError>> {
+    let Some(path) = trusted_root_path else {
+        return Ok(Verifier::github_public_good(policy)?);
+    };
+    // Keep the exact fixture pin for caller-supplied roots.
+    let trust_store = TrustStore::from_json(&std::fs::read(path)?)?;
+    let origins = public_good_origin_policy(&trust_store)?;
+    Ok(Verifier::builder()
+        .trust_store(trust_store)
+        .github_policy(policy)
+        .checkpoint_origin_policy(origins)
+        .build()?)
 }
 
 /// Constructs the conformance client's intentionally narrow public-good

@@ -27,8 +27,12 @@ fn policy_error(reason: String) -> Error {
 /// while this type describes which deployment origins a caller accepts for
 /// those keys.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CheckpointOriginPolicy {
-    bindings: Vec<CheckpointOriginBinding>,
+pub struct CheckpointOriginPolicy(OriginRules);
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum OriginRules {
+    Exact(Vec<CheckpointOriginBinding>),
+    PublicGoodV1([u8; 32]),
 }
 
 /// One log-key identity and the exact checkpoint origins allowed for it.
@@ -63,12 +67,6 @@ impl CheckpointOriginBinding {
         })
     }
 
-    /// The SHA-256 digest of the selected key's raw SPKI bytes.
-    #[must_use]
-    pub(crate) fn key_id(&self) -> [u8; 32] {
-        self.key_id
-    }
-
     /// The exact allowed origin strings.
     #[must_use]
     pub fn origins(&self) -> &[String] {
@@ -98,7 +96,7 @@ impl CheckpointOriginPolicy {
                 "checkpoint origin policy must not be empty".to_owned(),
             ));
         }
-        Ok(Self { bindings })
+        Ok(Self(OriginRules::Exact(bindings)))
     }
 
     /// Creates a policy containing one trusted log-key binding.
@@ -125,20 +123,43 @@ impl CheckpointOriginPolicy {
         CheckpointOriginPolicyBuilder::default()
     }
 
-    /// Returns the policy bindings.
-    #[must_use]
-    pub(crate) fn bindings(&self) -> &[CheckpointOriginBinding] {
-        &self.bindings
+    pub(crate) fn public_good_v1(log: &TransparencyLog) -> Self {
+        Self(OriginRules::PublicGoodV1(checkpoint_log_key_id(log)))
     }
 
-    /// Returns whether `origin` is allowed for the selected SPKI digest.
-    #[must_use]
-    pub(crate) fn allows(&self, key_id: &[u8; 32], origin: &str) -> bool {
-        self.bindings
-            .iter()
-            .filter(|binding| &binding.key_id == key_id)
-            .any(|binding| binding.origins.iter().any(|allowed| allowed == origin))
+    pub(crate) fn validate_keys(&self, logs: &[TransparencyLog]) -> Result<(), Error> {
+        let known = |key: &[u8; 32]| logs.iter().any(|log| checkpoint_log_key_id(log) == *key);
+        let valid = match &self.0 {
+            OriginRules::Exact(bindings) => bindings.iter().all(|binding| known(&binding.key_id)),
+            OriginRules::PublicGoodV1(key) => known(key),
+        };
+        if !valid {
+            return Err(policy_error(
+                "checkpoint origin policy references unknown trust-store log key".to_owned(),
+            ));
+        }
+        Ok(())
     }
+
+    /// Called only after the selected key authenticates the checkpoint.
+    pub(crate) fn allows(&self, key_id: &[u8; 32], origin: &str) -> bool {
+        match &self.0 {
+            OriginRules::Exact(bindings) => bindings
+                .iter()
+                .filter(|binding| &binding.key_id == key_id)
+                .any(|binding| binding.origins.iter().any(|allowed| allowed == origin)),
+            OriginRules::PublicGoodV1(key) => key == key_id && public_good_v1_origin(origin),
+        }
+    }
+}
+
+// Rekor v1 signs "<hostname> - <treeID>" using a decimal int64.
+// The tree ID changes when the log rolls over to another shard.
+fn public_good_v1_origin(origin: &str) -> bool {
+    let Some(id) = origin.strip_prefix("rekor.sigstore.dev - ") else {
+        return false;
+    };
+    matches!(id.as_bytes().first(), Some(b'1'..=b'9')) && id.parse::<i64>().is_ok()
 }
 
 /// Builder for [`CheckpointOriginPolicy`].
@@ -766,6 +787,51 @@ mod tests {
             git_ref: RefPolicy::Exact("refs/tags/v0.4.0".to_owned()),
             commit: None,
         })
+    }
+
+    #[test]
+    fn public_good_v1_requires_the_selected_key_and_canonical_tree_id() {
+        let log = synthetic_log();
+        let key = super::checkpoint_log_key_id(&log);
+        let policy = CheckpointOriginPolicy::public_good_v1(&log);
+        for id in [
+            "1",
+            "1193050959916656506",
+            "4550998590437189948",
+            "9223372036854775807",
+        ] {
+            let origin = format!("rekor.sigstore.dev - {id}");
+            assert!(policy.allows(&key, &origin));
+            assert!(!policy.allows(&[0; 32], &origin));
+        }
+        for id in [
+            "",
+            "0",
+            "01",
+            "-1",
+            "+1",
+            " 1",
+            "1 ",
+            "１",
+            "1\r",
+            "1\n",
+            "1a",
+            "9223372036854775808",
+        ] {
+            assert!(
+                !policy.allows(&key, &format!("rekor.sigstore.dev - {id}")),
+                "{id:?}"
+            );
+        }
+        for origin in [
+            "REKOR.sigstore.dev - 1",
+            "rekor.sigstore.dev",
+            "rekor.sigstore.dev.evil - 1",
+            "rekor.sigstore.dev-1",
+            "other - 1",
+        ] {
+            assert!(!policy.allows(&key, origin));
+        }
     }
 
     #[test]
