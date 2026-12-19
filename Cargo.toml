@@ -25,12 +25,12 @@ fuzzing = []
 [dependencies]
 base64 = "0.23.0"
 der = "0.8.1"
-ecdsa = { version = "0.17.0", features = ["der"] }
+ecdsa = { version = "0.17.1", features = ["der"] }
 hex = "0.4.3"
 p256 = { version = "0.14.0", default-features = false, features = ["ecdsa", "pkcs8", "alloc"] }
 p384 = { version = "0.14.0", default-features = false, features = ["ecdsa", "pkcs8", "alloc"] }
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.151"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
 sha2 = "0.11.0"
 signature = "3.0.0"
 spki = "0.8.0"
@@ -44,7 +44,7 @@ x509-cert = { version = "0.3.0", default-features = false }
 # no new dependency and does not appear under `cargo tree --edges normal`.
 [dev-dependencies]
 base64 = "0.23.0"
-serde_json = "1.0.151"
+serde_json = "1.0.157"
 
 [workspace.lints.rust]
 missing_docs = "deny"
