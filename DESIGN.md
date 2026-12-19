@@ -425,7 +425,7 @@ name; reads official), `attested` (TEE/remote-attestation term space),
 future updater sugar crate). In supply-chain tooling, unqualified
 "attestation" is the in-toto/SLSA/GitHub term; TEE usage is qualified.
 
-License: MIT OR Apache-2.0. MSRV: latest stable minus a small window,
+License: MIT. MSRV: latest stable minus a small window,
 finalized at implementation.
 
 ## Resolved questions (counterpart review, 2026-07-29)

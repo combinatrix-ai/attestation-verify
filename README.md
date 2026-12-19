@@ -264,4 +264,4 @@ embedded snapshot stale.
 This crate has not been independently audited. Review it yourself before
 relying on it for anything security-sensitive.
 
-License: MIT OR Apache-2.0
+License: MIT
