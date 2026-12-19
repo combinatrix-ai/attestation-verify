@@ -91,6 +91,35 @@ pub struct Verifier {
 }
 
 impl Verifier {
+    /// Use the embedded Sigstore public-good root and GitHub's exact Rekor v1
+    /// checkpoint origin. Custom roots and origins require the builder.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the embedded root, log binding, or policy is invalid.
+    pub fn github_public_good(policy: GithubPolicy) -> Result<Self, Error> {
+        let trust = TrustStore::embedded_public_good()?;
+        let log = trust
+            .tlogs
+            .iter()
+            .find(|log| {
+                log.base_url == "https://rekor.sigstore.dev"
+                    && log.public_key.key_details == "PKIX_ECDSA_P256_SHA_256"
+            })
+            .ok_or_else(|| {
+                Error::Policy(PolicyError::InvalidConfiguration(
+                    "embedded root lacks the public-good Rekor v1 log".to_owned(),
+                ))
+            })?;
+        let origins =
+            CheckpointOriginPolicy::for_log(log, ["rekor.sigstore.dev - 1193050959916656506"])?;
+        Self::builder()
+            .trust_store(trust)
+            .github_policy(policy)
+            .checkpoint_origin_policy(origins)
+            .build()
+    }
+
     /// Starts building a [`Verifier`].
     #[must_use]
     pub fn builder() -> VerifierBuilder {

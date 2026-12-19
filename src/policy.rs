@@ -263,6 +263,55 @@ pub struct GithubPolicy {
 }
 
 impl GithubPolicy {
+    /// Require the same repository and exact tag for the source and signing workflow.
+    /// Supply a short tag such as `v1.2.3`. Numeric IDs bind the source only.
+    /// This does not resolve a tag or pin a commit.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error for an unsupported workflow identity or tag.
+    pub fn tag_release(
+        repository: RepositoryIdentity,
+        workflow: &str,
+        tag: &str,
+    ) -> Result<Self, Error> {
+        if !workflow
+            .strip_prefix(".github/workflows/")
+            .is_some_and(|file| !file.is_empty() && !file.contains(['/', '@']))
+        {
+            return Err(policy_error(
+                "expected a workflow under .github/workflows/".to_owned(),
+            ));
+        }
+        if tag.starts_with("refs/")
+            || tag.ends_with('.')
+            || tag.contains("..")
+            || tag.contains('@')
+            || tag.split('/').any(|part| {
+                part.is_empty() || part.starts_with('.') || part.as_bytes().ends_with(b".lock")
+            })
+            || tag
+                .bytes()
+                .any(|b| b <= b' ' || b == 127 || b"~^:?*[\\".contains(&b))
+        {
+            return Err(policy_error("expected a short release tag".to_owned()));
+        }
+        let signer = RepositoryIdentity::new(repository.owner(), repository.name())?;
+        let git_ref = format!("refs/tags/{tag}");
+        Self::builder()
+            .source(SourcePolicy {
+                repository,
+                git_ref: RefPolicy::Exact(git_ref.clone()),
+                commit: None,
+            })
+            .signer(SignerPolicy {
+                repository: signer,
+                path: WorkflowPath::new(workflow)?,
+                revision: WorkflowRevisionPolicy::Ref(git_ref),
+            })
+            .build()
+    }
+
     /// Starts building a [`GithubPolicy`].
     #[must_use]
     pub fn builder() -> GithubPolicyBuilder {

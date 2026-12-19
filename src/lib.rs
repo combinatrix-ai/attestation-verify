@@ -13,9 +13,9 @@
 //! `https://slsa.dev/provenance/v1` predicate, verified against the
 //! embedded Sigstore public-good trust root or a caller-supplied one.
 //! [`Verifier::verify_digest`] / [`Verifier::verify_bytes`] report success
-//! only once every step of that chain has verified; the caller supplies an
-//! identity policy and an exact checkpoint-origin policy (DESIGN.md "Core
-//! decisions" item 2).
+//! only once every step of that chain has verified; use [`Verifier::github_public_good`]
+//! for the embedded root and exact Rekor v1 origin, or supply an explicit
+//! checkpoint-origin policy to the builder.
 //!
 //! Out of scope for now (typed [`UnsupportedError`], never silently
 //! accepted): GitHub's own TSA-timestamped release-attestation flavor

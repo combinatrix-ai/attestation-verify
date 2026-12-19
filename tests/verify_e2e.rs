@@ -667,3 +667,58 @@ fn zero_tlog_trust_store_fails_origin_policy_build() -> Result<(), Box<dyn std::
         other => Err(format!("expected policy build failure, got {other:?}").into()),
     }
 }
+
+#[test]
+fn tag_release_pins_both_refs_and_only_source_ids() -> Result<(), Box<dyn std::error::Error>> {
+    let repo = RepositoryIdentity::parse("cli/cli")?
+        .with_owner_id(123)
+        .with_repository_id(456);
+    let path = ".github/workflows/deployment.yml";
+    let policy = GithubPolicy::tag_release(repo.clone(), path, "v1.2.3")?;
+    assert_eq!(policy.source.repository.owner_id(), Some(123));
+    assert_eq!(policy.source.repository.repository_id(), Some(456));
+    assert_eq!(
+        policy.source.git_ref,
+        RefPolicy::Exact("refs/tags/v1.2.3".into())
+    );
+    assert!(policy.source.commit.is_none());
+    assert_eq!(
+        policy.signer.repository,
+        RepositoryIdentity::parse("cli/cli")?
+    );
+    assert_eq!(policy.signer.path.as_str(), path);
+    assert_eq!(
+        policy.signer.revision,
+        WorkflowRevisionPolicy::Ref("refs/tags/v1.2.3".into())
+    );
+    for bad in ["", "refs/tags/v1", "v*", "pkg@v1", "v1\n"] {
+        assert!(GithubPolicy::tag_release(repo.clone(), path, bad).is_err());
+    }
+    for bad in [
+        "",
+        "release.yml",
+        ".github/workflows/",
+        ".github/workflows/a@b",
+    ] {
+        assert!(GithubPolicy::tag_release(repo.clone(), bad, "v1").is_err());
+    }
+    Ok(())
+}
+
+#[test]
+fn public_good_verifies_real_bundle_and_rejects_branch_as_tag()
+-> Result<(), Box<dyn std::error::Error>> {
+    let digest = tarball_digest()?;
+    let bundle = real_bundle()?;
+    Verifier::github_public_good(correct_policy()?)?.verify_digest(&digest, &bundle)?;
+    let tag = GithubPolicy::tag_release(
+        RepositoryIdentity::parse("cli/cli")?,
+        ".github/workflows/deployment.yml",
+        "trunk",
+    )?;
+    assert!(matches!(
+        Verifier::github_public_good(tag)?.verify_digest(&digest, &bundle),
+        Err(Error::Policy(PolicyError::SourceRefMismatch { .. }))
+    ));
+    Ok(())
+}
