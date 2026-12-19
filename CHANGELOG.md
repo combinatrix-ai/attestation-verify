@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented in this file.
 
-## Unreleased
+## 0.1.2
 
 - Accept Rekor v1 tree changes under the same public-good hostname and signing
   key in `Verifier::github_public_good`. Explicit checkpoint pins remain exact.
