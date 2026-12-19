@@ -105,9 +105,15 @@ This checks the exact tag in both certificate identities. It does not resolve
 the tag to a commit. Numeric IDs apply to the source. For a separate signer,
 branch build, or commit pin, use `GithubPolicy::builder()`.
 
-`github_public_good` binds the exact Rekor v1 checkpoint origin to the embedded
-public-good log key. With `Verifier::builder()`, supply an explicit trust store
-and `CheckpointOriginPolicy`. [`examples/verify.rs`](examples/verify.rs) is the
+`github_public_good` accepts Rekor v1 shard rollovers offline. The embedded
+public-good log key must authenticate the checkpoint, and the signed origin
+must be exactly `rekor.sigstore.dev - <tree ID>` with a positive decimal
+64-bit signed integer and no leading zeros. This covers tree changes under
+the same key and hostname. New keys and Rekor v2 require separate support.
+
+To pin a specific tree, use `Verifier::builder()` with an explicit trust store
+and `CheckpointOriginPolicy`. The example above pins the fixture's tree.
+[`examples/verify.rs`](examples/verify.rs) is the
 dependency-free CLI used above, built only on this public API. It also accepts
 a JSON Lines file holding a single bundle, such as one written by
 `gh attestation download`. The full API is on

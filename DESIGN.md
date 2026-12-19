@@ -219,11 +219,19 @@ Checkpoint deployment/origin binding is a separate caller policy. The public
 `CheckpointOriginPolicy` maps the SHA-256 digest of each selected log key's raw
 SPKI bytes to one or more exact, opaque signed-origin strings. A verifier must
 receive a non-empty policy; builder validation rejects bindings whose key is
-absent from the selected `TrustStore`. Every origin is compared byte-for-byte
+absent from the selected `TrustStore`. Explicit origins are compared byte-for-byte
 after checkpoint tree/root binding and signature verification. Empty origins
 and origins containing CR or LF are invalid policy configuration. The policy
 never derives an origin from `baseUrl`, and mutating a signed origin still
 fails checkpoint signature verification before policy comparison.
+
+The built-in `Verifier::github_public_good` policy binds the embedded
+Rekor v1 key to the literal prefix `rekor.sigstore.dev - ` followed by a
+canonical positive decimal int64. [Rekor formats the signed origin](https://github.com/sigstore/rekor/blob/v1.6.6/pkg/util/checkpoint.go#L165-L169)
+using its hostname and tree ID. A shard rollover changes the tree ID.
+This rule identifies the deployment, not a particular tree or continuity
+between trees. It runs at the same point as exact matching, after signature
+verification. It never fetches a tree list or trusts a key from a bundle.
 
 ## X.509 / Fulcio validation profile (normative)
 

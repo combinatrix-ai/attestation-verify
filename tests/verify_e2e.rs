@@ -722,3 +722,25 @@ fn public_good_verifies_real_bundle_and_rejects_branch_as_tag()
     ));
     Ok(())
 }
+
+#[test]
+fn public_good_accepts_a_new_shard_while_exact_pins_stay_exact()
+-> Result<(), Box<dyn std::error::Error>> {
+    let manifest = read_fixture("pkm/pkm-v0.2.1-checksums.txt")?;
+    let bundle = Bundle::from_json(&read_fixture("pkm/pkm-v0.2.1-checksums.txt.sigstore.json")?)?;
+    let policy = GithubPolicy::tag_release(
+        RepositoryIdentity::parse("combinatrix-ai/pkm")?
+            .with_owner_id(139_831_903)
+            .with_repository_id(1_478_585_114),
+        ".github/workflows/release.yml",
+        "v0.2.1",
+    )?;
+    assert!(matches!(
+        verifier_with(policy.clone())?.verify_bytes(&manifest, &bundle),
+        Err(Error::Transparency(
+            TransparencyError::CheckpointOriginMismatch
+        ))
+    ));
+    Verifier::github_public_good(policy)?.verify_bytes(&manifest, &bundle)?;
+    Ok(())
+}

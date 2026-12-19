@@ -1,8 +1,16 @@
 # Test fixtures
 
-Real-world fixtures captured 2026-07-29 with gh CLI against the public
+The GitHub CLI fixtures were captured 2026-07-29 with gh CLI against the public
 repository `cli/cli`, release `v2.96.0`. Nothing here is secret: all files
 are public release metadata, public attestations, and public trust material.
+
+## pkm/
+
+The checksum manifest and matching Sigstore bundle downloaded on 2026-12-19
+from the public
+[pkm v0.2.1 release](https://github.com/combinatrix-ai/pkm/releases/tag/v0.2.1)
+exercise a later Rekor v1 shard than the GitHub CLI fixture. Reproduce with
+`gh release download v0.2.1 -R combinatrix-ai/pkm -p 'pkm-v0.2.1-checksums.txt*'`.
 
 ## github-cli/
 

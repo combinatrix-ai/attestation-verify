@@ -1,0 +1,4 @@
+974c7407f6aeb35bc5b5c35e8f9fa90f7bb7703aed6794881f4654d70c41b916  pkm-v0.2.1-aarch64-apple-darwin.tar.gz
+efc7f03ece4e35c7c9aa74864762be51ef7ae99c01887cd492afacdcc1a38e71  pkm-v0.2.1-aarch64-unknown-linux-musl.tar.gz
+2222e88fb9a49af632589fdfe3e24f21f1889643dce801ad45915cbe14e73765  pkm-v0.2.1-x86_64-apple-darwin.tar.gz
+a8d54f91efb517219d941dbf10fe52cce8ecb970d2925dda507426446f0096a6  pkm-v0.2.1-x86_64-unknown-linux-musl.tar.gz

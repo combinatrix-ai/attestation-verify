@@ -14,7 +14,7 @@
 //! embedded Sigstore public-good trust root or a caller-supplied one.
 //! [`Verifier::verify_digest`] / [`Verifier::verify_bytes`] report success
 //! only once every step of that chain has verified; use [`Verifier::github_public_good`]
-//! for the embedded root and exact Rekor v1 origin, or supply an explicit
+//! for the embedded root and Rekor v1 shards on `rekor.sigstore.dev`, or supply an explicit
 //! checkpoint-origin policy to the builder.
 //!
 //! Out of scope for now (typed [`UnsupportedError`], never silently

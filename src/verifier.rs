@@ -4,7 +4,7 @@
 //! (DESIGN.md "Verification chain") in a fixed order, each step surfacing
 //! its own typed error the moment it fails — there is no step this crate
 //! treats as optional.  The caller supplies the identity requirement
-//! ([`GithubPolicy`]) and exact signed-checkpoint origin requirement
+//! ([`GithubPolicy`]) and signed-checkpoint origin requirement
 //! ([`CheckpointOriginPolicy`]):
 //!
 //! 1. Require the DSSE envelope's `payloadType` to be the in-toto media
@@ -23,7 +23,7 @@
 //!    subjects (`Statement::find_subject`).
 //! 5. Verify the bundle's transparency-log entry end to end —
 //!    canonicalized-body binding, SET, Merkle inclusion proof, checkpoint
-//!    signature, exact checkpoint-origin policy, and time window (this
+//!    signature, checkpoint-origin policy, and time window (this
 //!    crate's internal `rekor` module, DESIGN.md
 //!    "Time-evidence model"). Exactly one entry is required; this is also
 //!    the step that turns `integratedTime` into an *authenticated*
@@ -91,8 +91,9 @@ pub struct Verifier {
 }
 
 impl Verifier {
-    /// Use the embedded Sigstore public-good root and GitHub's exact Rekor v1
-    /// checkpoint origin. Custom roots and origins require the builder.
+    /// Use the embedded Sigstore public-good root and accept Rekor v1 shards signed by
+    /// its log key with origin `rekor.sigstore.dev - <positive decimal i64>`.
+    /// Custom roots and origins require the builder.
     ///
     /// # Errors
     ///
@@ -111,8 +112,7 @@ impl Verifier {
                     "embedded root lacks the public-good Rekor v1 log".to_owned(),
                 ))
             })?;
-        let origins =
-            CheckpointOriginPolicy::for_log(log, ["rekor.sigstore.dev - 1193050959916656506"])?;
+        let origins = CheckpointOriginPolicy::public_good_v1(log);
         Self::builder()
             .trust_store(trust)
             .github_policy(policy)
@@ -319,29 +319,13 @@ impl VerifierBuilder {
         // `GithubPolicy`'s fields are public, so a policy reaching this
         // point need not have come from `GithubPolicyBuilder::build`.
         policy::reject_signer_id_pins(&github_policy.signer)?;
-        for binding in checkpoint_origin_policy.bindings() {
-            let known_key = trust_store
-                .tlogs
-                .iter()
-                .any(|log| sha256_spki(&log.public_key.raw_bytes) == binding.key_id());
-            if !known_key {
-                return Err(Error::Policy(PolicyError::InvalidConfiguration(
-                    "checkpoint origin policy references unknown trust-store log key".to_owned(),
-                )));
-            }
-        }
+        checkpoint_origin_policy.validate_keys(&trust_store.tlogs)?;
         Ok(Verifier {
             trust_store,
             github_policy,
             checkpoint_origin_policy,
         })
     }
-}
-
-fn sha256_spki(raw_spki: &[u8]) -> [u8; 32] {
-    use sha2::{Digest, Sha256};
-
-    Sha256::digest(raw_spki).into()
 }
 
 /// The result of a successful verification, split by provenance
