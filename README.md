@@ -83,51 +83,31 @@ The minimum supported Rust version is 1.88.
 
 ## Use it in your code
 
-Write the policy once, then verify each artifact against it:
+The shortcuts below are available in this checkout. For crates.io 0.1.0,
+use the [builder example](https://github.com/combinatrix-ai/attestation-verify/tree/v0.1.0#readme).
+
+For a workflow running on the release tag, pin both the source and signer
+to that tag. Pass the expected tag from your update policy.
 
 ```rust
-use attestation_verify::{Bundle, CheckpointOriginPolicy, GithubPolicy, RefPolicy, RepositoryIdentity};
-use attestation_verify::{SignerPolicy, SourcePolicy, TrustStore, Verifier, WorkflowPath};
-use attestation_verify::WorkflowRevisionPolicy;
+use attestation_verify::{Bundle, GithubPolicy, RepositoryIdentity, Verifier};
 
-let policy = GithubPolicy::builder()
-    .source(SourcePolicy {
-        repository: RepositoryIdentity::parse("cli/cli")?
-            .with_owner_id(59_704_711)
-            .with_repository_id(212_613_049),
-        git_ref: RefPolicy::Exact("refs/heads/trunk".to_owned()),
-        commit: None,
-    })
-    .signer(SignerPolicy {
-        repository: RepositoryIdentity::parse("cli/cli")?,
-        path: WorkflowPath::new(".github/workflows/deployment.yml")?,
-        revision: WorkflowRevisionPolicy::Any,
-    })
-    .build()?;
-
-let trust_store = TrustStore::embedded_public_good()?;
-let rekor_log = trust_store
-    .tlogs
-    .first()
-    .ok_or("embedded trust root has no Rekor log")?;
-let origin_policy = CheckpointOriginPolicy::builder()
-    .allow_origin(rekor_log, "rekor.sigstore.dev - 1193050959916656506")?
-    .build()?;
-let verifier = Verifier::builder()
-    .trust_store(trust_store)
-    .github_policy(policy)
-    .checkpoint_origin_policy(origin_policy)
-    .build()?;
-
+let repo = RepositoryIdentity::parse("combinatrix-ai/pkm")?
+    .with_owner_id(139_831_903)
+    .with_repository_id(1_478_585_114);
+let policy = GithubPolicy::tag_release(repo, ".github/workflows/release.yml", "v0.2.0")?;
+let verifier = Verifier::github_public_good(policy)?;
 let bundle = Bundle::from_json(&bundle_bytes)?;
-let report = verifier.verify_bytes(&artifact_bytes, &bundle)?;
-println!("{} @ {}", report.signer.source_repository, report.signer.source_ref);
+let report = verifier.verify_bytes(&manifest_bytes, &bundle)?;
 ```
 
-The caller must provide both the identity policy (`GithubPolicy`) and a
-non-empty exact checkpoint-origin policy (`CheckpointOriginPolicy`); the
-latter is validated against the selected trust store's log-key SPKI digests
-at builder time. [`examples/verify.rs`](examples/verify.rs) is the
+This checks the exact tag in both certificate identities. It does not resolve
+the tag to a commit. Numeric IDs apply to the source. For a separate signer,
+branch build, or commit pin, use `GithubPolicy::builder()`.
+
+`github_public_good` binds the exact Rekor v1 checkpoint origin to the embedded
+public-good log key. With `Verifier::builder()`, supply an explicit trust store
+and `CheckpointOriginPolicy`. [`examples/verify.rs`](examples/verify.rs) is the
 dependency-free CLI used above, built only on this public API. It also accepts
 a JSON Lines file holding a single bundle, such as one written by
 `gh attestation download`. The full API is on
