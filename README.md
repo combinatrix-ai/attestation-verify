@@ -83,7 +83,7 @@ The minimum supported Rust version is 1.88.
 
 ## Use it in your code
 
-The shortcuts below are available in this checkout. For crates.io 0.1.0,
+The shortcuts below are available since 0.1.1. For crates.io 0.1.0,
 use the [builder example](https://github.com/combinatrix-ai/attestation-verify/tree/v0.1.0#readme).
 
 For a workflow running on the release tag, pin both the source and signer

@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented in this file.
 
+## 0.1.1
+
+- Add `GithubPolicy::tag_release` to check the same exact tag on the source
+  and signing workflow, with optional numeric source ID pins.
+- Add `Verifier::github_public_good` to bind the embedded trust root to
+  the exact Rekor v1 checkpoint origin.
+- Require serde_json 1.0.157 or later and refresh yanked dependencies.
+
 ## 0.1.0
 
 Initial crates.io release.
